@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Duel — a card duel with the Ash Warden</title>
+<style>
+  :root{
+    --ink:#f7ead2; --muted:#cdb894; --panel:#241611; --panel2:#332016;
+    --ember:#ff7a3c; --ember2:#ffb347; --tide:#57c7d4; --thorn:#8fd16a;
+    --star:#ffd166; --danger:#ff5d5d; --line:#6b4a2f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:Georgia,"Times New Roman",serif; color:var(--ink);
+    background:
+      radial-gradient(900px 500px at 50% -10%, #7a3418 0%, transparent 60%),
+      radial-gradient(700px 420px at 85% 110%, #173f46 0%, transparent 55%),
+      linear-gradient(160deg,#1b0f0a,#2b170e 55%,#140c08);
+    min-height:100vh; overflow-x:hidden;
+  }
+  button{font-family:inherit; cursor:pointer}
+  #app{max-width:1180px;margin:0 auto;padding:18px 20px 26px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .sigil{width:46px;height:46px;border:2px solid var(--ember2);border-radius:50%;
+    display:grid;place-items:center;font-size:24px;color:var(--ember2);
+    background:radial-gradient(circle,#5a2410,#241109);box-shadow:0 0 18px #ff7a3c55}
+  h1{font-size:30px;margin:0;letter-spacing:.06em}
+  h1 span{color:var(--ember2)}
+  .tagline{color:var(--muted);font-style:italic;font-size:14px;margin-top:2px}
+  .hud{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .chip{background:#00000055;border:1px solid var(--line);border-radius:999px;
+    padding:7px 14px;font-size:14px}
+  .chip b{color:var(--star);font-size:16px}
+  .arena{margin-top:16px;background:linear-gradient(180deg,#2e1b10,#201208);
+    border:1px solid var(--line);border-radius:20px;padding:18px 20px 20px;
+    box-shadow:0 24px 60px #000a, inset 0 1px 0 #ffffff22;position:relative}
+  .duelist{display:flex;align-items:center;gap:16px}
+  .portrait{width:74px;height:74px;border-radius:16px;flex:0 0 auto;display:grid;
+    place-items:center;font-size:38px;border:1px solid var(--line)}
+  .portrait.warden{background:radial-gradient(circle at 50% 35%,#6e2b12,#2a1208)}
+  .portrait.hero{background:radial-gradient(circle at 50% 35%,#17505a,#10262b)}
+  .who{flex:1;min-width:0}
+  .who .name{font-size:21px;letter-spacing:.03em}
+  .who .role{color:var(--muted);font-size:13px;font-style:italic}
+  .lifebar{height:16px;background:#120a06;border:1px solid var(--line);
+    border-radius:999px;overflow:hidden;margin-top:7px;position:relative}
+  .lifefill{height:100%;background:linear-gradient(90deg,#c73e1d,var(--ember),var(--ember2));
+    transition:width .45s ease}
+  .lifefill.hero{background:linear-gradient(90deg,#1d7a6e,var(--tide),#b8f1f7)}
+  .lifetext{position:absolute;inset:0;display:grid;place-items:center;
+    font-size:12px;font-weight:bold;letter-spacing:.08em;text-shadow:0 1px 2px #000}
+  .stats{display:flex;gap:8px;flex-wrap:wrap}
+  .stat{background:#00000066;border:1px solid var(--line);border-radius:12px;
+    padding:8px 12px;text-align:center;min-width:76px}
+  .stat .v{font-size:20px;color:var(--star)}
+  .stat .k{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+  .backs{display:flex;gap:8px;margin:14px 0 4px 90px;min-height:64px}
+  .back{width:46px;height:64px;border-radius:8px;border:1px solid #8a5a33;
+    background:repeating-linear-gradient(45deg,#4a2110 0 6px,#5d2c14 6px 12px);
+    display:grid;place-items:center;color:var(--ember2);font-size:20px;
+    box-shadow:0 6px 14px #0009}
+  .midline{display:flex;align-items:center;gap:14px;margin:14px 0}
+  .midline:before,.midline:after{content:"";flex:1;height:1px;background:var(--line)}
+  .turnbanner{color:var(--ember2);letter-spacing:.18em;font-size:13px;text-transform:uppercase}
+  #log{min-height:44px;background:#120a06aa;border:1px solid #4a2f1c;border-radius:12px;
+    padding:10px 14px;color:#f2ddba;font-size:15px;line-height:1.45}
+  #log b{color:var(--star)}
+  .hand{display:flex;gap:14px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+  .card{width:172px;min-height:238px;border-radius:16px;border:2px solid #8a5a33;
+    padding:12px 12px 10px;text-align:left;color:var(--ink);position:relative;
+    background:linear-gradient(165deg,#3d2413,#241208 70%);
+    box-shadow:0 14px 28px #000b;transition:transform .15s ease,box-shadow .15s ease}
+  .card:hover:not(:disabled),.card:focus-visible:not(:disabled){
+    transform:translateY(-10px) rotate(-.5deg);box-shadow:0 22px 36px #000c,0 0 0 2px var(--ember2)}
+  .card:disabled{opacity:.48;cursor:not-allowed}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start}
+  .cost{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:radial-gradient(circle,#ffe1a1,#e08a1e);color:#3a1c05;
+    font-weight:bold;font-size:18px;border:2px solid #fff2}
+  .suit{font-size:30px;line-height:1}
+  .card h3{margin:8px 0 2px;font-size:19px;line-height:1.15}
+  .card .suitname{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .card .art{height:64px;margin:10px 0;border-radius:10px;display:grid;place-items:center;
+    font-size:40px;background:#00000055;border:1px solid #ffffff1f}
+  .card p{margin:0 26px 18px 0;font-size:14px;line-height:1.4;color:#f2ddba}
+  .card .value{position:absolute;right:12px;bottom:10px;font-size:22px;color:var(--star)}
+  .card .key{position:absolute;left:12px;bottom:10px;color:var(--muted);font-size:12px;
+    border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+  .card.ember{border-color:#c65a2a}.card.ember .suit,.card.ember .art{color:var(--ember)}
+  .card.tide{border-color:#2f7f8c}.card.tide .suit,.card.tide .art{color:var(--tide)}
+  .card.thorn{border-color:#5d8f3e}.card.thorn .suit,.card.thorn .art{color:var(--thorn)}
+  .card.star{border-color:#b98a2e}.card.star .suit,.card.star .art{color:var(--star)}
+  .controls{display:flex;gap:12px;justify-content:center;align-items:center;margin-top:20px;flex-wrap:wrap}
+  .btn{border:1px solid var(--ember2);background:linear-gradient(180deg,#a44a16,#7a2f0d);
+    color:#fff3dd;border-radius:999px;padding:12px 26px;font-size:16px;letter-spacing:.04em;
+    box-shadow:0 10px 22px #000a}
+  .btn:hover:not(:disabled){filter:brightness(1.15)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:#00000055;color:var(--ink);border-color:var(--line)}
+  .hint{color:var(--muted);font-size:13px;text-align:center;margin-top:12px;line-height:1.6}
+  kbd{background:#0008;border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:5px;padding:0 6px;font-family:inherit}
+  .overlay{position:fixed;inset:0;background:#0d0603d9;display:grid;place-items:center;
+    z-index:5;padding:20px}
+  .overlay[hidden]{display:none}
+  .sheet{max-width:680px;width:100%;text-align:center;background:linear-gradient(170deg,#3a2111,#1d0f07);
+    border:1px solid #8a5a33;border-radius:24px;padding:42px 44px;
+    box-shadow:0 30px 80px #000}
+  .sheet .big{font-size:64px;line-height:1}
+  .sheet h2{font-size:52px;margin:10px 0 6px;letter-spacing:.05em}
+  .sheet h2 span{color:var(--ember2)}
+  .sheet p{color:#f2ddba;font-size:17px;line-height:1.6;margin:10px auto;max-width:540px}
+  .rules{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:20px 0 26px}
+  .rule{background:#00000055;border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;font-size:14px}
+  .rule b{color:var(--star);display:block;font-size:18px}
+  .shake{animation:shake .35s ease}
+  @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  @media (max-width:760px){
+    .backs{margin-left:0}.card{width:150px}.sheet h2{font-size:38px}
+    .duelist{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="sigil" aria-hidden="true">♠</div>
+      <div>
+        <h1>EMBER <span>DUEL</span></h1>
+        <div class="tagline">Outplay the Ash Warden, one card at a time.</div>
+      </div>
+    </div>
+    <div class="hud" aria-label="Match summary">
+      <div class="chip">Round <b id="round">1</b></div>
+      <div class="chip">Score <b id="score">0</b></div>
+      <div class="chip">Deck <b id="deck">0</b></div>
+      <div class="chip">Discard <b id="discard">0</b></div>
+    </div>
+  </header>
+
+  <main class="arena" id="arena">
+    <section class="duelist" aria-label="Opponent">
+      <div class="portrait warden" aria-hidden="true">♞</div>
+      <div class="who">
+        <div class="name">The Ash Warden</div>
+        <div class="role">Keeper of the burnt gate — his hand stays hidden.</div>
+        <div class="lifebar"><div class="lifefill" id="foeLifeFill"></div>
+          <div class="lifetext" id="foeLifeText"></div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="foeShield">0</div><div class="k">Shield</div></div>
+        <div class="stat"><div class="v" id="foeCards">5</div><div class="k">Cards</div></div>
+      </div>
+    </section>
+    <div class="backs" id="backs" aria-label="Opponent hidden hand"></div>
+
+    <div class="midline"><div class="turnbanner" id="banner">Your turn</div></div>
+    <div id="log" role="status" aria-live="polite"></div>
+
+    <section class="duelist" style="margin-top:16px" aria-label="Player">
+      <div class="portrait hero" aria-hidden="true">♜</div>
+      <div class="who">
+        <div class="name">You, the Ember Challenger</div>
+        <div class="role">Spend energy wisely — same-suit streaks hit harder.</div>
+        <div class="lifebar"><div class="lifefill hero" id="lifeFill"></div>
+          <div class="lifetext" id="lifeText"></div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="energy">3</div><div class="k">Energy</div></div>
+        <div class="stat"><div class="v" id="shield">0</div><div class="k">Shield</div></div>
+      </div>
+    </section>
+
+    <div class="hand" id="hand" aria-label="Your hand"></div>
+
+    <div class="controls">
+      <button class="btn" id="endTurn" type="button">End turn ⏎</button>
+      <button class="btn ghost" id="restart" type="button">Restart duel</button>
+    </div>
+    <p class="hint">Click a card, or press <kbd>1</kbd>–<kbd>5</kbd> to play it.
+      <kbd>Enter</kbd> ends your turn. <kbd>R</kbd> restarts.</p>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet">
+    <div class="big" id="sheetIcon">♠</div>
+    <h2 id="sheetTitle">EMBER <span>DUEL</span></h2>
+    <p id="sheetText"></p>
+    <div class="rules" id="sheetRules"></div>
+    <button class="btn" id="sheetButton" type="button">Begin the duel</button>
+    <p class="hint" id="sheetHint">Keyboard and mouse friendly · one screen · no downloads</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const SUITS = {
+  ember:{name:"Ember", icon:"♦"},
+  tide:{name:"Tide", icon:"♥"},
+  thorn:{name:"Thorn", icon:"♣"},
+  star:{name:"Star", icon:"♠"}
+};
+const POOL = [
+  {name:"Cinder Jab", suit:"ember", cost:1, value:5, art:"🔥",
+   text:"Deal 5 damage.", kind:"damage", amount:5},
+  {name:"Pyre Lance", suit:"ember", cost:2, value:9, art:"☄",
+   text:"Deal 9 damage.", kind:"damage", amount:9},
+  {name:"Heart of Coals", suit:"ember", cost:3, value:14, art:"✹",
+   text:"Deal 14 damage. A finisher, priced like one.", kind:"damage", amount:14},
+  {name:"Tide Mend", suit:"tide", cost:1, value:5, art:"💧",
+   text:"Restore 5 life.", kind:"heal", amount:5},
+  {name:"Deep Current", suit:"tide", cost:2, value:7, art:"🌊",
+   text:"Deal 4 damage and restore 4 life.", kind:"drain", amount:4},
+  {name:"Second Wind", suit:"tide", cost:1, value:3, art:"🌀",
+   text:"Draw 2 cards.", kind:"draw", amount:2},
+  {name:"Thorn Aegis", suit:"thorn", cost:1, value:6, art:"🛡",
+   text:"Gain 6 shield. Shield blocks damage first.", kind:"shield", amount:6},
+  {name:"Briar Wall", suit:"thorn", cost:2, value:11, art:"🌿",
+   text:"Gain 11 shield.", kind:"shield", amount:11},
+  {name:"Thorn Riposte", suit:"thorn", cost:2, value:8, art:"⚔",
+   text:"Deal 6 damage and gain 4 shield.", kind:"guardhit", amount:6},
+  {name:"Star Spark", suit:"star", cost:0, value:3, art:"✦",
+   text:"Deal 3 damage. Costs nothing.", kind:"damage", amount:3},
+  {name:"Falling Star", suit:"star", cost:2, value:10, art:"★",
+   text:"Deal 7 damage and draw 1 card.", kind:"stardraw", amount:7},
+  {name:"Kindled Mind", suit:"star", cost:1, value:4, art:"☀",
+   text:"Gain 1 energy this turn and draw 1 card.", kind:"kindle", amount:1}
+];
+const MAX_LIFE = 30;
+let seed = 20261218;
+function rand(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+function shuffled(list){
+  const copy = list.slice();
+  for(let i = copy.length - 1; i > 0; i--){
+    const j = Math.floor(rand() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+function buildDeck(){
+  const cards = [];
+  for(const card of POOL){ cards.push({...card}); cards.push({...card}); }
+  return shuffled(cards);
+}
+let S = null;
+function freshState(){
+  return {
+    life:MAX_LIFE, foeLife:MAX_LIFE, shield:0, foeShield:0,
+    energy:3, round:1, score:0, streakSuit:null, streak:0,
+    deck:buildDeck(), discard:[], hand:[], foeHand:5,
+    busy:false, over:false, started:false
+  };
+}
+const $ = id => document.getElementById(id);
+function log(html){ $("log").innerHTML = html; }
+function drawCards(n){
+  for(let i = 0; i < n; i++){
+    if(S.hand.length >= 7) return;
+    if(S.deck.length === 0){ S.deck = shuffled(S.discard); S.discard = []; }
+    if(S.deck.length) S.hand.push(S.deck.pop());
+  }
+}
+function hurtFoe(amount, label){
+  const blocked = Math.min(S.foeShield, amount);
+  S.foeShield -= blocked;
+  const dealt = amount - blocked;
+  S.foeLife = Math.max(0, S.foeLife - dealt);
+  S.score += dealt * 10;
+  return `${label} hits for <b>${dealt}</b>` +
+    (blocked ? ` (${blocked} soaked by shield)` : "") + ".";
+}
+function hurtHero(amount, label){
+  const blocked = Math.min(S.shield, amount);
+  S.shield -= blocked;
+  const dealt = amount - blocked;
+  S.life = Math.max(0, S.life - dealt);
+  return `${label} hits you for <b>${dealt}</b>` +
+    (blocked ? ` (${blocked} soaked by shield)` : "") + ".";
+}
+function render(){
+  $("round").textContent = S.round;
+  $("score").textContent = S.score;
+  $("deck").textContent = S.deck.length;
+  $("discard").textContent = S.discard.length;
+  $("energy").textContent = S.energy;
+  $("shield").textContent = S.shield;
+  $("foeShield").textContent = S.foeShield;
+  $("foeCards").textContent = S.foeHand;
+  $("lifeFill").style.width = (S.life / MAX_LIFE * 100) + "%";
+  $("foeLifeFill").style.width = (S.foeLife / MAX_LIFE * 100) + "%";
+  $("lifeText").textContent = `LIFE ${S.life} / ${MAX_LIFE}`;
+  $("foeLifeText").textContent = `LIFE ${S.foeLife} / ${MAX_LIFE}`;
+  $("backs").innerHTML = Array.from({length:S.foeHand},
+    () => '<div class="back" aria-hidden="true">♠</div>').join("");
+  $("banner").textContent = S.over ? "Duel over"
+    : S.busy ? "The Warden plays…" : "Your turn";
+  $("endTurn").disabled = S.busy || S.over || !S.started;
+  const hand = $("hand");
+  hand.innerHTML = "";
+  S.hand.forEach((card, index) => {
+    const suit = SUITS[card.suit];
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "card " + card.suit;
+    el.disabled = S.busy || S.over || !S.started || card.cost > S.energy;
+    el.setAttribute("aria-label",
+      `${card.name}, ${suit.name}, cost ${card.cost}. ${card.text}`);
+    el.innerHTML =
+      `<div class="top"><div class="cost">${card.cost}</div>` +
+      `<div class="suit">${suit.icon}</div></div>` +
+      `<h3>${card.name}</h3><div class="suitname">${suit.name} · value ${card.value}</div>` +
+      `<div class="art">${card.art}</div><p>${card.text}</p>` +
+      `<div class="key">${index + 1}</div><div class="value">${card.value}</div>`;
+    el.addEventListener("click", () => playCard(index));
+    hand.appendChild(el);
+  });
+}
+function endCheck(){
+  if(S.foeLife <= 0){ finish(true); return true; }
+  if(S.life <= 0){ finish(false); return true; }
+  return false;
+}
+function playCard(index){
+  if(S.busy || S.over || !S.started) return;
+  const card = S.hand[index];
+  if(!card || card.cost > S.energy) return;
+  S.hand.splice(index, 1);
+  S.discard.push(card);
+  S.energy -= card.cost;
+  if(S.streakSuit === card.suit){ S.streak += 1; }
+  else { S.streakSuit = card.suit; S.streak = 1; }
+  const bonus = S.streak >= 2 ? S.streak - 1 : 0;
+  let message = "";
+  if(card.kind === "damage"){
+    message = hurtFoe(card.amount + bonus, card.name);
+  } else if(card.kind === "heal"){
+    const healed = Math.min(MAX_LIFE - S.life, card.amount + bonus);
+    S.life += healed; S.score += healed * 4;
+    message = `${card.name} restores <b>${healed}</b> life.`;
+  } else if(card.kind === "drain"){
+    message = hurtFoe(card.amount + bonus, card.name);
+    const healed = Math.min(MAX_LIFE - S.life, card.amount);
+    S.life += healed;
+    message += ` You recover <b>${healed}</b> life.`;
+  } else if(card.kind === "shield"){
+    S.shield += card.amount + bonus;
+    message = `${card.name} raises your shield to <b>${S.shield}</b>.`;
+  } else if(card.kind === "guardhit"){
+    message = hurtFoe(card.amount + bonus, card.name);
+    S.shield += 4;
+    message += ` Shield is now <b>${S.shield}</b>.`;
+  } else if(card.kind === "draw"){
+    drawCards(card.amount);
+    message = `${card.name} draws <b>${card.amount}</b> cards.`;
+  } else if(card.kind === "stardraw"){
+    message = hurtFoe(card.amount + bonus, card.name);
+    drawCards(1);
+    message += " You draw a card.";
+  } else if(card.kind === "kindle"){
+    S.energy += 1; drawCards(1);
+    message = `${card.name}: <b>+1 energy</b>, and you draw a card.`;
+  }
+  if(bonus) message += ` Suit streak bonus <b>+${bonus}</b>!`;
+  log(message);
+  render();
+  endCheck();
+}
+function wardenTurn(){
+  if(S.over) return;
+  S.busy = true; S.streakSuit = null; S.streak = 0;
+  render();
+  const enraged = S.foeLife <= 15;
+  const plays = enraged ? 3 : 2;
+  let step = 0;
+  const act = () => {
+    if(S.over) return;
+    if(step >= plays){
+      S.busy = false;
+      S.round += 1;
+      S.energy = 3;
+      S.foeHand = Math.min(6, S.foeHand + 1);
+      drawCards(2);
+      log(`Round <b>${S.round}</b>. Energy refilled — your move, challenger.`);
+      render();
+      return;
+    }
+    step += 1;
+    S.foeHand = Math.max(2, S.foeHand - 1);
+    const roll = rand();
+    let message;
+    if(S.foeLife <= 10 && roll < 0.35){
+      const healed = Math.min(MAX_LIFE - S.foeLife, 5);
+      S.foeLife += healed;
+      message = `The Warden drinks deep ash and recovers <b>${healed}</b> life.`;
+    } else if(roll < 0.25){
+      S.foeShield += 5;
+      message = `The Warden raises an ash shield to <b>${S.foeShield}</b>.`;
+    } else {
+      const base = 3 + Math.floor(rand() * 5) + (enraged ? 2 : 0);
+      message = hurtHero(base, enraged ? "Enraged Ash Strike" : "Ash Strike");
+      $("arena").classList.remove("shake");
+      void $("arena").offsetWidth;
+      $("arena").classList.add("shake");
+    }
+    log(message);
+    render();
+    if(endCheck()) return;
+    setTimeout(act, 650);
+  };
+  setTimeout(act, 550);
+}
+function showSheet(icon, titleHtml, text, rules, button){
+  $("sheetIcon").textContent = icon;
+  $("sheetTitle").innerHTML = titleHtml;
+  $("sheetText").textContent = text;
+  $("sheetRules").innerHTML = rules.map(
+    r => `<div class="rule"><b>${r[0]}</b>${r[1]}</div>`).join("");
+  $("sheetButton").textContent = button;
+  $("overlay").hidden = false;
+}
+function finish(won){
+  S.over = true;
+  S.score += won ? 300 + S.life * 10 : S.round * 15;
+  render();
+  if(won){
+    showSheet("♛", "VICTORY <span>IS YOURS</span>",
+      `The Ash Warden kneels and the burnt gate swings open. ` +
+      `You won in round ${S.round} with ${S.life} life to spare.`,
+      [[S.score, "final score"], [S.round, "rounds"], [S.life, "life left"]],
+      "Duel again");
+  } else {
+    showSheet("♞", "THE GATE <span>STAYS SHUT</span>",
+      `Ash settles over the table in round ${S.round}. ` +
+      `Shield earlier, streak one suit, and save the 3-cost finisher.`,
+      [[S.score, "final score"], [S.round, "rounds survived"], [S.foeLife, "Warden life left"]],
+      "Try again");
+  }
+}
+function startDuel(){
+  seed = 20261218 + Math.floor(Math.random() * 100000);
+  S = freshState();
+  S.started = true;
+  drawCards(5);
+  $("overlay").hidden = true;
+  log("The Warden shuffles a deck of cinders. <b>Your turn</b> — 3 energy, five cards, one gate to open.");
+  render();
+}
+function preset(kind){
+  seed = 424242;
+  S = freshState();
+  S.started = true;
+  drawCards(5);
+  if(kind === "title"){
+    S.started = false;
+    showSheet("♠", "EMBER <span>DUEL</span>",
+      "A one-screen card duel against the Ash Warden. Both duelists hold 30 life; " +
+      "you spend 3 energy a turn on Ember, Tide, Thorn and Star cards — damage, " +
+      "shield, healing and draw — while his hand stays hidden.",
+      [["30", "life each"], ["3", "energy a turn"], ["4", "suits to streak"]],
+      "Begin the duel");
+    log("The gate is shut. The cards are warm. Begin when ready.");
+  } else if(kind === "table"){
+    $("overlay").hidden = true;
+    S.round = 3; S.score = 240; S.life = 24; S.foeLife = 19;
+    S.shield = 6; S.foeShield = 4; S.energy = 2; S.foeHand = 4;
+    log("<b>Pyre Lance</b> hits for <b>9</b>. Suit streak bonus <b>+1</b>! Two energy left — shield up, or press the attack?");
+  } else if(kind === "win"){
+    S.round = 6; S.score = 780; S.life = 17; S.foeLife = 0; S.over = true;
+    log("<b>Heart of Coals</b> hits for <b>14</b>. The gate opens.");
+    showSheet("♛", "VICTORY <span>IS YOURS</span>",
+      "The Ash Warden kneels and the burnt gate swings open. " +
+      "You won in round 6 with 17 life to spare.",
+      [["950", "final score"], ["6", "rounds"], ["17", "life left"]],
+      "Duel again");
+  } else if(kind === "loss"){
+    S.round = 7; S.score = 310; S.life = 0; S.foeLife = 9; S.over = true;
+    log("<b>Enraged Ash Strike</b> hits you for <b>8</b>. Ash settles over the table.");
+    showSheet("♞", "THE GATE <span>STAYS SHUT</span>",
+      "Ash settles over the table in round 7. Shield earlier, streak one suit, " +
+      "and save the 3-cost finisher.",
+      [["415", "final score"], ["7", "rounds survived"], ["9", "Warden life left"]],
+      "Try again");
+  }
+  render();
+}
+$("endTurn").addEventListener("click", () => {
+  if(!S.busy && !S.over && S.started) wardenTurn();
+});
+$("restart").addEventListener("click", startDuel);
+$("sheetButton").addEventListener("click", startDuel);
+document.addEventListener("keydown", event => {
+  if(event.key >= "1" && event.key <= "5"){
+    playCard(Number(event.key) - 1);
+  } else if(event.key === "Enter"){
+    if(!$("overlay").hidden){ startDuel(); }
+    else if(!S.busy && !S.over && S.started){ wardenTurn(); }
+  } else if(event.key === "r" || event.key === "R"){
+    startDuel();
+  }
+});
+const shot = new URLSearchParams(location.search).get("shot");
+if(shot){ preset(shot); }
+else {
+  S = freshState();
+  drawCards(5);
+  showSheet("♠", "EMBER <span>DUEL</span>",
+    "A one-screen card duel against the Ash Warden. Both duelists hold 30 life; " +
+    "you spend 3 energy a turn on Ember, Tide, Thorn and Star cards — damage, " +
+    "shield, healing and draw — while his hand stays hidden.",
+    [["30", "life each"], ["3", "energy a turn"], ["4", "suits to streak"]],
+    "Begin the duel");
+  log("The gate is shut. The cards are warm. Begin when ready.");
+  render();
+}
+</script>
+</body>
+</html>
